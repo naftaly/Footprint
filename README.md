@@ -282,6 +282,12 @@ Footprint includes simulator-specific handling since memory limits work differen
 export SIM_FOOTPRINT_OOM_TERM_ENABLED=1
 ```
 
+In the simulator Footprint assumes a 3 GB app limit. When the simulator enforces a device's per process memory limit on the app, as a jetsam limit does, set this so Footprint reads the kernel's real limit instead:
+
+```bash
+export SIM_FOOTPRINT_DEVICE_LIMITS_ENABLED=1
+```
+
 ### Code Formatting
 
 This project uses [SwiftFormat](https://github.com/nicklockwood/SwiftFormat) to maintain consistent code style. The Swift version is specified in `.swift-version`.

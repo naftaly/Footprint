@@ -609,4 +609,32 @@ class FootprintTests: XCTestCase {
 
         wait(for: [expectation], timeout: 5.0)
     }
+
+    // MARK: - Simulator Device Limits
+
+    #if targetEnvironment(simulator)
+        func testSimulatorDefaultLimitIsThreeGigabytes() {
+            unsetenv("SIM_FOOTPRINT_DEVICE_LIMITS_ENABLED")
+            let app = Footprint.DefaultMemoryProvider().provide().app
+            XCTAssertEqual(app.limit, max(3_000_000_000, app.used))
+        }
+
+        func testSimulatorDeviceLimitsReadTheKernel() {
+            setenv("SIM_FOOTPRINT_DEVICE_LIMITS_ENABLED", "1", 1)
+            defer { unsetenv("SIM_FOOTPRINT_DEVICE_LIMITS_ENABLED") }
+
+            var info = task_vm_info_data_t()
+            var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<UInt32>.size)
+            let kerr = withUnsafeMutablePointer(to: &info) {
+                $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                    task_info(mach_task_self_, thread_flavor_t(TASK_VM_INFO), $0, &count)
+                }
+            }
+            XCTAssertEqual(kerr, KERN_SUCCESS)
+
+            let app = Footprint.DefaultMemoryProvider().provide().app
+            XCTAssertNotEqual(app.limit, max(3_000_000_000, app.used))
+            XCTAssertEqual(Double(app.remaining), Double(info.limit_bytes_remaining), accuracy: 64_000_000)
+        }
+    #endif
 }
