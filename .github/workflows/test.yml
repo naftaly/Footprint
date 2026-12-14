@@ -27,7 +27,7 @@ jobs:
       uses: mxcl/xcodebuild@v3
       timeout-minutes: 5
       with:
-        swift: 6.2
+        swift: ^6.2
         action: test
         platform: macOS
         arch: arm64
