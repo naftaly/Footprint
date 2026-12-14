@@ -22,12 +22,17 @@ extension Footprint {
             let used: Int64 = kerr == KERN_SUCCESS ? Int64(info.phys_footprint) : 0
             let compressed: Int64 = kerr == KERN_SUCCESS ? Int64(info.compressed) : 0
             #if targetEnvironment(simulator)
-                // In the simulator `limit_bytes_remaining` returns -1
-                // which means we can't calculate limits. We pick 3GB so that
-                // memory-pressure scenarios are actually reachable while
-                // exercising tests in the simulator.
-                let limit: Int64 = 3_000_000_000
-                let remaining: Int64 = max(limit - used, 0)
+                let remaining: Int64
+                if Self.simulatorEnforcesDeviceLimits {
+                    remaining = kerr == KERN_SUCCESS ? Int64(clamping: info.limit_bytes_remaining) : 0
+                } else {
+                    // In the simulator `limit_bytes_remaining` returns -1
+                    // which means we can't calculate limits. We pick 3GB so that
+                    // memory-pressure scenarios are actually reachable while
+                    // exercising tests in the simulator.
+                    let limit: Int64 = 3_000_000_000
+                    remaining = max(limit - used, 0)
+                }
             #else
                 let remaining: Int64 = kerr == KERN_SUCCESS ? Int64(info.limit_bytes_remaining) : 0
             #endif
@@ -80,6 +85,13 @@ extension Footprint {
             let free = freeCount > speculative ? freeCount - speculative : 0
             let cached = UInt64(stats.purgeable_count) + UInt64(stats.external_page_count)
             return Int64((free + cached) * pageSize)
+        }
+
+        /// Set when something gives the simulator a device's per process memory
+        /// limit, such as a jetsam limit on the app, so the kernel's value is real.
+        /// Anything in this env var enables it.
+        static var simulatorEnforcesDeviceLimits: Bool {
+            getenv("SIM_FOOTPRINT_DEVICE_LIMITS_ENABLED") != nil
         }
 
         // All process-lifetime constants — page size and physical memory
